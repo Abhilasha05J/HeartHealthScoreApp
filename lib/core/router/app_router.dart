@@ -16,9 +16,9 @@ import 'package:heart_health_score/features/splash/presentation/splash_screen.da
 import 'package:heart_health_score/features/auth/presentation/auth_screen.dart';
 import 'package:heart_health_score/features/dashboard/presentation/home_shell.dart';
 import 'package:heart_health_score/features/dashboard/presentation/home_dashboard_screen.dart';
-import 'package:heart_health_score/features/dashboard/presentation/placeholder_tab_screen.dart';
 import 'package:heart_health_score/features/wearable/presentation/connect_wearable_screen.dart';
 import 'package:heart_health_score/features/assessment/presentation/reports_history_screen.dart';
+import 'package:heart_health_score/features/notifications/presentation/reminder_screen.dart';
 
 abstract class AppRoutes {
   AppRoutes._();
@@ -128,10 +128,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.reminder,
-                builder: (context, state) => const PlaceholderTabScreen(
-                  title: 'Reminder',
-                  path: 'assets/icons/reminder.png',
-                ),
+                builder: (context, state) => const ReminderScreen(),
               ),
             ],
           ),

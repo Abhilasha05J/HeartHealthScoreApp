@@ -252,6 +252,13 @@ class _BasicVitalsScreenState extends ConsumerState<BasicVitalsScreen> {
   }
 
   Future<void> _handleCompleteSetup() async {
+    FocusScope.of(context).unfocus();
+    if (_systolic <= _diastolic) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Systolic should be higher than diastolic.')),
+      );
+      return;
+    }
     setState(() => _isSubmitting = true);
     final controller = ref.read(onboardingControllerProvider.notifier);
     controller.updateVitals(
@@ -333,30 +340,65 @@ class _BasicVitalsScreenState extends ConsumerState<BasicVitalsScreen> {
                 const SizedBox(height: 18),
                 Text('Normal range', style: AppTextStyles.hint),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: StepperField(
-                        label: 'Systolic',
-                        value: _systolic,
-                        unit: 'mmHg',
-                        min: 70,
-                        max: 220,
-                        onChanged: (value) => setState(() => _systolic = value),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: StepperField(
-                        label: 'Diastolic',
-                        value: _diastolic,
-                        unit: 'mmHg',
-                        min: 40,
-                        max: 140,
-                        onChanged: (value) => setState(() => _diastolic = value),
-                      ),
-                    ),
-                  ],
+                // Row(
+                //   children: [
+                //     Expanded(
+                //       child: StepperField(
+                //         label: 'Systolic',
+                //         value: _systolic,
+                //         unit: 'mmHg',
+                //         min: 70,
+                //         max: 220,
+                //         onChanged: (value) => setState(() => _systolic = value),
+                //       ),
+                //     ),
+                //     const SizedBox(width: 16),
+                //     Expanded(
+                //       child: StepperField(
+                //         label: 'Diastolic',
+                //         value: _diastolic,
+                //         unit: 'mmHg',
+                //         min: 40,
+                //         max: 140,
+                //         onChanged: (value) => setState(() => _diastolic = value),
+                //       ),
+                //     ),
+                //   ],
+                // ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final systolic = StepperField(
+                      label: 'Systolic',
+                      value: _systolic,
+                      unit: 'mmHg',
+                      min: 70,
+                      max: 220,
+                      onChanged: (v) => setState(() => _systolic = v),
+                    );
+                    final diastolic = StepperField(
+                      label: 'Diastolic',
+                      value: _diastolic,
+                      unit: 'mmHg',
+                      min: 40,
+                      max: 140,
+                      onChanged: (v) => setState(() => _diastolic = v),
+                    );
+
+                    if (constraints.maxWidth < 240) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [systolic, const SizedBox(height: 16), diastolic],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: systolic),
+                        const SizedBox(width: 12),
+                        Expanded(child: diastolic),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -366,19 +408,42 @@ class _BasicVitalsScreenState extends ConsumerState<BasicVitalsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Row(
+                //   children: [
+                //     _IconBadge(iconAsset: AppAssets.restingHeartRate),
+                //     const SizedBox(width: 14),
+                //     Text('RESTING HEART RATE', style: AppTextStyles.sectionLabel.copyWith(fontSize: 15)),
+                //     const Spacer(),
+                //     Text(
+                //       '${_restingHr.round()} ',
+                //       style: AppTextStyles.statValue,
+                //     ),
+                //     Padding(
+                //       padding: const EdgeInsets.only(top: 4),
+                //       child: Text('BPM', style: AppTextStyles.chipLabel.copyWith(color: AppColors.accentColor)),
+                //     ),
+                //   ],
+                // ),
                 Row(
                   children: [
                     _IconBadge(iconAsset: AppAssets.restingHeartRate),
-                    const SizedBox(width: 14),
-                    Text('RESTING HEART RATE', style: AppTextStyles.sectionLabel.copyWith(fontSize: 15)),
-                    const Spacer(),
-                    Text(
-                      '${_restingHr.round()} ',
-                      style: AppTextStyles.statValue,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'RESTING HEART RATE',
+                          style: AppTextStyles.sectionLabel.copyWith(fontSize: 15),
+                        ),
+                      ),
                     ),
+                    const SizedBox(width: 8),
+                    Text('${_restingHr.round()} ', style: AppTextStyles.statValue),
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: Text('BPM', style: AppTextStyles.chipLabel.copyWith(color: AppColors.accentColor)),
+                      child: Text('BPM',
+                          style: AppTextStyles.chipLabel.copyWith(color: AppColors.accentColor)),
                     ),
                   ],
                 ),

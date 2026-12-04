@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import 'package:heart_health_score/features/auth/application/auth_providers.dart';
 import 'package:heart_health_score/core/router/app_router.dart';
 import 'package:heart_health_score/core/theme/app_colors.dart';
 import 'package:heart_health_score/core/widgets/gradient_card.dart';
@@ -24,7 +24,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _ageController = TextEditingController();
+  final _dobController = TextEditingController(); DateTime? _dob;
   final _weightController = TextEditingController();
   final _heightController = TextEditingController();
   BiologicalSex _sex = BiologicalSex.female;
@@ -33,9 +33,15 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   void initState() {
     super.initState();
     final draft = ref.read(onboardingControllerProvider);
+    final signupName = ref.read(currentUserProvider)?.name ?? '';
+    // Draft wins (user may have edited it and come back); otherwise use the
+    // name from signup.
+    _nameController.text =
+    (draft.fullName?.isNotEmpty ?? false) ? draft.fullName! : signupName;
+
     _nameController.text = draft.fullName ?? '';
     _phoneController.text = draft.phone ?? '';
-    _ageController.text = draft.age?.toString() ?? '';
+    _dob = draft.dateOfBirth; if (_dob != null) _dobController.text = _formatDob(_dob!);
     _weightController.text = draft.weightKg?.toString() ?? '';
     _heightController.text = draft.heightCm?.toString() ?? '';
     _sex = draft.sex ?? BiologicalSex.female;
@@ -45,12 +51,31 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
-    _ageController.dispose();
+    _dobController.dispose();
     _weightController.dispose();
     _heightController.dispose();
     super.dispose();
   }
 
+  String _formatDob(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  Future<void> _pickDob() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dob ?? DateTime(now.year - 30, now.month, now.day),
+      firstDate: DateTime(now.year - 120, now.month, now.day),
+      // API rejects age < 1 ("age must be between 1 and 120")
+      lastDate: DateTime(now.year - 1, now.month, now.day),
+      helpText: 'Date of birth',
+    );
+    if (picked != null) {
+      setState(() {
+        _dob = picked;
+        _dobController.text = _formatDob(picked);
+      });
+    }
+  }
   void _handleContinue() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
@@ -58,8 +83,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           fullName: _nameController.text.trim(),
           phone: _phoneController.text.trim(),
           sex: _sex,
-          age: int.tryParse(_ageController.text.trim()),
-          weightKg: double.tryParse(_weightController.text.trim()),
+      dateOfBirth: _dob,
+      weightKg: double.tryParse(_weightController.text.trim()),
           heightCm: double.tryParse(_heightController.text.trim()),
         );
     context.push(AppRoutes.dailyActivity);
@@ -110,21 +135,21 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                   ),
                   const SizedBox(height: 22),
                   LabeledGradientField(
-                    label: 'Age',
-                    child: GradientTextField(
-                      controller: _ageController,
-                      hintText: '00',
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(3),
-                      ],
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) return 'Enter your age';
-                        final age = int.tryParse(value.trim());
-                        if (age == null || age <= 0 || age > 120) return 'Enter a valid age';
-                        return null;
-                      },
+                    label: 'Date of Birth',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _pickDob,
+                      child: AbsorbPointer(
+                        child: GradientTextField(
+                          controller: _dobController,
+                          hintText: 'DD/MM/YYYY',
+                          suffixIcon: const Padding(
+                            padding: EdgeInsets.only(right: 16),
+                            child: Icon(Icons.calendar_today_outlined, size: 18),
+                          ),
+                          validator: (_) => _dob == null ? 'Select your date of birth' : null,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 22),
@@ -168,7 +193,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         validator: (value) {
                           final v = double.tryParse(value?.trim() ?? '');
                           if (v == null) return 'Required';
-                          if (v < 20 || v > 300) return 'Enter weight between 20 and 300 kg';
+                          if (v < 5 || v > 300) return 'Enter weight between 5 and 300 kg';
                           return null;
                         },
                       ),
@@ -189,7 +214,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
                         validator: (value) {
                           final v = double.tryParse(value?.trim() ?? '');
                           if (v == null) return 'Required';
-                          if (v < 100 || v > 250) return 'Enter height between 100 and 250 cm';
+                          if (v < 50 || v > 250) return 'Enter height between 50 and 250 cm';
                           return null;
                         },
                       ),

@@ -12,6 +12,6 @@ class MockOnboardingRepository implements OnboardingRepository {
   Future<void> submitOnboarding(OnboardingData data, {bool includeVitals = true} ) async {
     await Future.delayed(const Duration(milliseconds: 900));
     // ignore: avoid_print
-    print('[MOCK] Onboarding submitted: ${data.toSubmissionJson()}');
+    print('[MOCK] Onboarding submitted: ${data.fullName}, ${data.sex}, ${data.dateOfBirth}');
   }
 }

@@ -4,7 +4,6 @@ import 'package:heart_health_score/core/theme/app_colors.dart';
 import 'package:heart_health_score/core/theme/app_text_styles.dart';
 import 'package:heart_health_score/features/workout/domain/workout_data.dart';
 
-
 class WeeklyStepsChart extends StatelessWidget {
   const WeeklyStepsChart({
     super.key,
@@ -14,12 +13,23 @@ class WeeklyStepsChart extends StatelessWidget {
   });
 
   final List<WeeklyStepsPoint> points;
-  final int target;
+  final int? target;
   final VoidCallback? onSeeAll;
+
+  /// Shared width of a bar slot and its day label, so their centres line up.
+  static const double _slot = 28;
+
+  String _targetLabel(int t) =>
+      t % 1000 == 0 ? 'Target ${t ~/ 1000}k' : 'Target ${(t / 1000).toStringAsFixed(1)}k';
 
   @override
   Widget build(BuildContext context) {
-    final maxSteps = points.map((p) => p.steps).fold<int>(target, (a, b) => a > b ? a : b);
+    final t = target;
+    var maxSteps = t ?? 0;
+    for (final p in points) {
+      if ((p.steps ?? 0) > maxSteps) maxSteps = p.steps!;
+    }
+    if (maxSteps == 0) maxSteps = 1;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -46,50 +56,55 @@ class WeeklyStepsChart extends StatelessWidget {
             height: 180,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final targetLineY = constraints.maxHeight * (1 - (target / maxSteps));
+                const topInset = 24.0;
+                final plotHeight = constraints.maxHeight - topInset;
                 return Stack(
                   children: [
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: targetLineY,
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.workoutTargetChipBg,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              'Target ${(target / 1000).toStringAsFixed(0)}k',
-                              style: const TextStyle(
-                                color: AppColors.ringGreen,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                    if (t != null)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        // Line centre uses the same scale as the bars.
+                        top: topInset + plotHeight * (1 - t / maxSteps) - 10,
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppColors.workoutTargetChipBg,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                _targetLabel(t),
+                                style: const TextStyle(
+                                  color: AppColors.ringGreen,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: CustomPaint(
-                              size: const Size(double.infinity, 1),
-                              painter: _DashedLinePainter(color: AppColors.ringGreen.withOpacity(0.5)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: CustomPaint(
+                                size: const Size(double.infinity, 1),
+                                painter: _DashedLinePainter(
+                                  color: AppColors.ringGreen.withValues(alpha: 0.5),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                     Positioned.fill(
-                      top: 24,
+                      top: topInset,
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: points.map((p) {
-                          final barHeight = (constraints.maxHeight - 24) * (p.steps / maxSteps);
-                          final atTarget = p.steps >= target;
+                          final h = p.steps == null ? 6.0 : plotHeight * (p.steps! / maxSteps);
+                          final atTarget = t != null && p.steps != null && p.steps! >= t;
                           return _Bar(
-                            height: barHeight.clamp(6, double.infinity),
+                            height: h < 6 ? 6.0 : h,
                             color: atTarget ? AppColors.ringGreen : AppColors.chipUnselectedGrey,
                           );
                         }).toList(),
@@ -103,20 +118,21 @@ class WeeklyStepsChart extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: points
-                .map((p) => SizedBox(
-                      width: 28,
-                      child: Text(
-                        p.dayLabel,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: p.steps >= target ? AppColors.ringGreen : AppColors.hintText,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ))
-                .toList(),
+            children: points.map((p) {
+              final atTarget = t != null && p.steps != null && p.steps! >= t;
+              return SizedBox(
+                width: _slot,
+                child: Text(
+                  p.dayLabel,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: atTarget ? AppColors.ringGreen : AppColors.hintText,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              );
+            }).toList(),
           ),
         ],
       ),
@@ -132,10 +148,16 @@ class _Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 14,
+    return SizedBox(
+      width: WeeklyStepsChart._slot,
       height: height,
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+      child: Center(
+        child: Container(
+          width: 14,
+          height: height,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+        ),
+      ),
     );
   }
 }

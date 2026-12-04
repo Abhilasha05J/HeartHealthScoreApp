@@ -38,4 +38,8 @@ abstract class AuthRepository {
   /// there's no stored session, or if the stored session is no longer
   /// valid (refresh token expired/revoked).
   Future<AppUser?> restoreSession();
+
+
+  /// Deletes the login and all sessions. Health records are kept by the backend.
+  Future<void> deleteAccount({required String password});
 }

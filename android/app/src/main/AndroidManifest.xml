@@ -17,6 +17,7 @@
         android:label="@string/app_name"
         android:name=".MainApplication"
         android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true"
         android:allowBackup="false">
         <activity
             android:name=".MainActivity"
@@ -44,11 +45,18 @@
             </intent-filter>
         </activity>
 
-        <!-- Spandan SDK UI Activity override: ensures an AppCompat/Material ActionBar
-             theme is applied and replaces spandan-sdk-ui's default configChanges="uiMode"
-             so USB OTG attach/detach or orientation changes do not recreate the Activity. -->
+        <!-- Spandan SDK UI Activity overrides: ensures an AppCompat/Material ActionBar
+             theme is applied and prevents USB OTG attach/detach or orientation changes
+             from recreating the Activity and losing the active ECG session. -->
         <activity
             android:name="in.sunfox.healthcare.commons.android.spandan_sdk_ui.SpandanEcgTestActivity"
+            android:exported="false"
+            android:theme="@style/SpandanTheme"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            tools:replace="android:theme,android:configChanges" />
+
+        <activity
+            android:name="in.sunfox.healthcare.commons.android.spandan_sdk_ui.SpandanUltraEcgTestActivity"
             android:exported="false"
             android:theme="@style/SpandanTheme"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"

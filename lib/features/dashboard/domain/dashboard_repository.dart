@@ -5,13 +5,8 @@ import 'dashboard_data.dart';
 /// know about this interface, never about how the score is actually
 /// computed or fetched.
 abstract class DashboardRepository {
-  /// Fetches the current user's computed Heart Health Score and
-  /// supporting condition/burden data.
-  ///
-  /// TODO(backend-integration): once the ML scoring endpoint is live,
-  /// this should call it (passing the onboarding profile + any connected
-  /// wearable data) and map its response into [DashboardData]. Until
-  /// then, [MockDashboardRepository] returns fixed sample data matching
-  /// the mockup so the UI can be built and reviewed end-to-end.
+  /// Fetches the current user's Heart Health Score and supporting
+  /// condition/burden data from the backend. Sections without a backend
+  /// contract yet are left null/empty, never filled with sample data.
   Future<DashboardData> fetchDashboard();
 }

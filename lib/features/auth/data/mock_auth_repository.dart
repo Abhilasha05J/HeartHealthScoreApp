@@ -57,4 +57,7 @@ class MockAuthRepository implements AuthRepository {
 
   @override
   Future<AppUser?> restoreSession() async => _session;
+
+  @override
+  Future<void> deleteAccount({required String password}) async => _session = null;
 }

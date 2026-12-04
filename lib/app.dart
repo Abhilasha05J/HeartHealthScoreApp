@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
@@ -42,6 +43,13 @@ class _HeartHealthScoreAppState extends ConsumerState<HeartHealthScoreApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: router,
+      builder: (context, child) => NotificationListener<NavigationNotification>(
+        onNotification: (_) {
+          SystemNavigator.setFrameworkHandlesBack(true);
+          return true;
+        },
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

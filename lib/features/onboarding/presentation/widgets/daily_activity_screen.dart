@@ -90,22 +90,6 @@ class _DailyActivityScreenState extends ConsumerState<DailyActivityScreen> {
                     _customSleepController.clear();
                   }),
                 ),
-                const SizedBox(height: 16),
-                Text('Or enter specific hours:', style: AppTextStyles.chipLabel),
-                const SizedBox(height: 10),
-                GradientTextField(
-                  controller: _customSleepController,
-                  hintText: 'e.g. 7.5',
-                  suffixIcon: const Padding(
-                    padding: EdgeInsets.only(right: 16),
-                    child: Align(widthFactor: 1, child: Text('hrs')),
-                  ),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,2}\.?\d{0,1}'))],
-                  onChanged: (value) {
-                    if (value.isNotEmpty) setState(() => _sleepBand = SleepBand.custom);
-                  },
-                ),
               ],
             ),
           ),
@@ -132,22 +116,6 @@ class _DailyActivityScreenState extends ConsumerState<DailyActivityScreen> {
                     _activityBand = band;
                     _customActivityController.clear();
                   }),
-                ),
-                const SizedBox(height: 16),
-                Text('Or enter specific hours:', style: AppTextStyles.chipLabel),
-                const SizedBox(height: 10),
-                GradientTextField(
-                  controller: _customActivityController,
-                  hintText: 'e.g. 4',
-                  suffixIcon: const Padding(
-                    padding: EdgeInsets.only(right: 16),
-                    child: Align(widthFactor: 1, child: Text('hrs')),
-                  ),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,2}\.?\d{0,1}'))],
-                  onChanged: (value) {
-                    if (value.isNotEmpty) setState(() => _activityBand = ActivityBand.custom);
-                  },
                 ),
               ],
             ),

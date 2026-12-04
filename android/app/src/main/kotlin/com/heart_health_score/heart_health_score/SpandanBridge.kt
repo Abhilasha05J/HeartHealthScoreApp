@@ -1,5 +1,6 @@
 //package com.heart_health_score.heart_health_score
 //
+//import android.app.Activity
 //import android.app.Application
 //import android.os.Handler
 //import android.os.Looper
@@ -8,8 +9,8 @@
 //import io.flutter.plugin.common.MethodCall
 //import io.flutter.plugin.common.MethodChannel
 //
-//import `in`.sunfox.healthcare.commons.android.spandan_sdk.SpandanSDK
 //import `in`.sunfox.healthcare.commons.android.spandan_sdk.OnInitializationCompleteListener
+//import `in`.sunfox.healthcare.commons.android.spandan_sdk.SpandanSDK
 //import `in`.sunfox.healthcare.commons.android.spandan_sdk.connection.DeviceInfo
 //import `in`.sunfox.healthcare.commons.android.spandan_sdk.connection.OnDeviceConnectionStateChangeListener
 //import `in`.sunfox.healthcare.commons.android.spandan_sdk.connection.SpandanSDKException
@@ -18,6 +19,7 @@
 //import `in`.sunfox.healthcare.commons.android.spandan_sdk.retrofit_helper.PatientData
 //import `in`.sunfox.healthcare.commons.android.spandan_sdk.retrofit_helper.ReportGenerationResult
 //import `in`.sunfox.healthcare.commons.android.spandan_sdk_ui.helper.SpandanSDKUI
+//import java.lang.ref.WeakReference
 //
 ///**
 // * App-scoped bridge between Flutter and the Spandan SDK.
@@ -31,6 +33,7 @@
 // * Channel contract (mirrored in lib/features/ecg/data/spandan_ecg_repository.dart):
 // *   MethodChannel  getStatus  -> status map
 // *                  startTest  {testType, patient{...}} -> null | PlatformException
+// *                  retryInit  -> null
 // *   EventChannel   {type:'status', ...status map}
 // *                  {type:'report', ...}
 // *                  {type:'reportFailed', message}
@@ -41,6 +44,7 @@
 //
 //    private val main = Handler(Looper.getMainLooper())
 //    private var application: Application? = null
+//    private var activityRef: WeakReference<Activity>? = null
 //    private var sink: EventChannel.EventSink? = null
 //    private val undeliveredReports = mutableListOf<Map<String, Any?>>()
 //
@@ -68,47 +72,87 @@
 //        val app = application ?: return
 //
 //        if (verifierToken.isBlank() || masterKey.isBlank()) {
-//            sdkState = "failed"
-//            sdkMessage = "Spandan keys missing. Set SPANDAN_VERIFIER_TOKEN / SPANDAN_MASTER_KEY in config/dev.json"
+//            update {
+//                sdkState = "failed"
+//                sdkMessage = "Spandan keys missing. Set SPANDAN_VERIFIER_TOKEN / SPANDAN_MASTER_KEY in config/dev.json"
+//            }
 //            return
 //        }
 //
-//        sdkState = "initializing"
-//        sdkMessage = null
+//        update {
+//            sdkState = "initializing"
+//            sdkMessage = null
+//        }
 //
-//        SpandanSDK.initialize(app, verifierToken, masterKey, object : OnInitializationCompleteListener {
-//            override fun onInitializationSuccess() = update { sdkState = "ready"; sdkMessage = null }
-//            override fun onInitializationFailed(message: String) = update { sdkState = "failed"; sdkMessage = message }
-//        })
+//        SpandanSDK.initialize(
+//            app,
+//            verifierToken,
+//            masterKey,
+//            object : OnInitializationCompleteListener {
+//                override fun onInitializationSuccess() = update {
+//                    sdkState = "ready"
+//                    sdkMessage = null
+//                }
 //
-//        SpandanSDK.getInstance().setOnDeviceConnectionStateChangedListener(
-//            object : OnDeviceConnectionStateChangeListener {
-//                override fun onDeviceAttached() = update { connection = "attached" }
-//                override fun onDeviceConnected(deviceInfo: DeviceInfo) = update {
-//                    connection = "connected"
-//                    variant = deviceInfo.deviceVariant.name
-//                    deviceId = deviceInfo.deviceId
-//                    firmwareVersion = deviceInfo.firmwareVersion
+//                override fun onInitializationFailed(message: String) = update {
+//                    sdkState = "failed"
+//                    sdkMessage = message
 //                }
-//                override fun onDeviceDisconnected() = update {
-//                    connection = "disconnected"
-//                    variant = null
-//                    deviceId = null
-//                    firmwareVersion = null
-//                }
-//                override fun onUsbPermissionDenied() = update { connection = "usbPermissionDenied" }
-//                override fun onConnectionTimedOut() = update { connection = "timedOut" }
 //            }
 //        )
+//
+//        // Register connection listener once right after initialize() per Sunfox docs
+//        // so USB attach events firing during or after init are never overwritten.
+//        bindConnectionListener()
+//    }
+//
+//    private fun bindConnectionListener() {
+//        runCatching {
+//            SpandanSDK.getInstance().setOnDeviceConnectionStateChangedListener(
+//                object : OnDeviceConnectionStateChangeListener {
+//                    override fun onDeviceAttached() = update { connection = "attached" }
+//
+//                    override fun onDeviceConnected(deviceInfo: DeviceInfo) = update {
+//                        connection = "connected"
+//                        variant = deviceInfo.deviceVariant?.name
+//                        deviceId = deviceInfo.deviceId
+//                        firmwareVersion = deviceInfo.firmwareVersion
+//                    }
+//
+//                    override fun onDeviceDisconnected() = update {
+//                        connection = "disconnected"
+//                        variant = null
+//                        deviceId = null
+//                        firmwareVersion = null
+//                    }
+//
+//                    override fun onUsbPermissionDenied() = update {
+//                        connection = "usbPermissionDenied"
+//                    }
+//
+//                    override fun onConnectionTimedOut() = update {
+//                        connection = "timedOut"
+//                    }
+//                }
+//            )
+//        }.onFailure { e ->
+//            android.util.Log.w("SpandanBridge", "Failed to bind connection listener: ${e.message}")
+//        }
 //    }
 //
 //    private fun retryInit(result: MethodChannel.Result) {
 //        if (sdkState == "failed") startSdk()
 //        result.success(null)
 //    }
+//
 //    // ---- Called from MainActivity.configureFlutterEngine() -------------------------
 //
-//    fun attach(messenger: BinaryMessenger) {
+//    @JvmOverloads
+//    fun attach(messenger: BinaryMessenger, activity: Activity? = null) {
+//        if (activity != null) {
+//            activityRef = WeakReference(activity)
+//        }
+//
 //        MethodChannel(messenger, METHOD_CHANNEL).setMethodCallHandler { call, result ->
 //            when (call.method) {
 //                "getStatus" -> result.success(status())
@@ -121,6 +165,8 @@
 //        EventChannel(messenger, EVENT_CHANNEL).setStreamHandler(object : EventChannel.StreamHandler {
 //            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
 //                sink = events
+//                // Immediately emit current status so Flutter stream subscribers are in sync.
+//                events.success(status() + ("type" to "status"))
 //                undeliveredReports.forEach { events.success(it) }
 //                undeliveredReports.clear()
 //            }
@@ -131,11 +177,32 @@
 //        })
 //    }
 //
+//    fun detach() {
+//        activityRef?.clear()
+//        activityRef = null
+//    }
+//
 //    // ---- Start test ----------------------------------------------------------------
 //
 //    private fun startTest(call: MethodCall, result: MethodChannel.Result) {
 //        val app = application
 //            ?: return result.error("SDK_NOT_INITIALISED", "Application not ready", null)
+//
+//        if (sdkState != "ready") {
+//            return result.error(
+//                "SDK_NOT_INITIALISED",
+//                sdkMessage ?: "Spandan SDK is not initialised ($sdkState)",
+//                null
+//            )
+//        }
+//
+//        if (connection != "connected") {
+//            return result.error(
+//                "DEVICE_NOT_CONNECTED",
+//                "Spandan device is not connected (current state: $connection)",
+//                null
+//            )
+//        }
 //
 //        val args = call.arguments as? Map<*, *>
 //            ?: return result.error("INVALID_ARGUMENT", "Missing arguments", null)
@@ -150,41 +217,43 @@
 //            ?: return result.error("INVALID_ARGUMENT", "Missing patient", null)
 //
 //        val patient = PatientData(
-//            age = p.str("age"),
-//            firstName = p.str("firstName"),
-//            height = p.str("height"),
-//            gender = p.str("gender"),
-//            lastName = p.str("lastName"),
-//            weight = p.str("weight"),
+//            age = p.str("age").ifBlank { "0" },
+//            firstName = p.str("firstName").ifBlank { "Patient" },
+//            height = p.str("height").ifBlank { "0" },
+//            gender = p.str("gender").ifBlank { "Other" },
+//            lastName = p.str("lastName").ifBlank { "-" },
+//            weight = p.str("weight").ifBlank { "0" },
 //            patientId = p.str("patientId"),
 //        )
 //
-//        try {
-//            // ASSUMPTION: per the latest doc the first param is the Application (older doc
-//            // versions called it `activity`). If it won't compile, pass the current Activity.
-//            SpandanSDKUI.createTestAndStartWithUI(
-//                app,
-//                SpandanSDK.getInstance(),
-//                testType,
-//                patient,
-//                pdfReportGenerationCallback = object : PDFReportGenerationCallback {
-//                    override fun onReportGenerationSuccess(reportGenerationResult: ReportGenerationResult) {
-//                        emitReport(reportEvent(reportGenerationResult))
-//                    }
+//        main.post {
+//            try {
+//                val sdkInstance = SpandanSDK.getInstance()
+//                SpandanSDKUI.createTestAndStartWithUI(
+//                    app,
+//                    sdkInstance,
+//                    testType,
+//                    patient,
+//                    applicationVersion = 1.0.0,
+//                    pdfReportGenerationCallback = object : PDFReportGenerationCallback {
+//                        override fun onReportGenerationSuccess(reportGenerationResult: ReportGenerationResult) {
+//                            emitReport(reportEvent(reportGenerationResult))
+//                        }
 //
-//                    override fun onReportGenerationFailed(errorMsg: String) {
-//                        emitReport(mapOf("type" to "reportFailed", "message" to errorMsg))
+//                        override fun onReportGenerationFailed(errorMsg: String) {
+//                            emitReport(mapOf("type" to "reportFailed", "message" to errorMsg))
+//                        }
 //                    }
-//                }
-//            )
-//            // The SDK UI is now on screen and owns the flow. Cancelling mid-test (back button)
-//            // is handled inside the SDK and produces NO callback, so Dart must not block
-//            // waiting for a result: it listens to the event stream instead.
-//            result.success(null)
-//        } catch (e: SpandanSDKException) {
-//            result.error(codeFor(e.message), e.message, null)
-//        } catch (e: Exception) {
-//            result.error("UNKNOWN", e.message, null)
+//                )
+//                // The SDK UI is now on screen and owns the flow. Cancelling mid-test (back button)
+//                // is handled inside the SDK and produces NO callback, so Dart must not block
+//                // waiting for a result: it listens to the event stream instead.
+//                result.success(null)
+//            } catch (e: SpandanSDKException) {
+//                result.error(codeFor(e.message), e.message, null)
+//            } catch (e: Exception) {
+//                result.error("UNKNOWN", e.message, null)
+//            }
 //        }
 //    }
 //
@@ -199,15 +268,19 @@
 //            "reportId" to r.reportMetaData?.reportId,
 //            "pdfReportUrl" to r.pdfReportUrl,
 //            "characteristics" to mapOf(
-//                "pr" to c.pr, "qrs" to c.qrs, "qt" to c.qt,
-//                "qtc" to c.qtc, "rr" to c.rr, "heartRate" to c.heartRate,
+//                "pr" to (c?.pr ?: 0),
+//                "qrs" to (c?.qrs ?: 0),
+//                "qt" to (c?.qt ?: 0),
+//                "qtc" to (c?.qtc ?: 0.0),
+//                "rr" to (c?.rr ?: 0),
+//                "heartRate" to (c?.heartRate ?: 0),
 //            ),
 //            "conclusions" to mapOf(
-//                "anomalies" to con.anomalies,
-//                "detection" to con.detection,
-//                "ecgType" to con.ecgType,
-//                "recommendation" to con.recommendation,
-//                "risk" to con.risk,
+//                "anomalies" to (con?.anomalies ?: ""),
+//                "detection" to (con?.detection ?: ""),
+//                "ecgType" to (con?.ecgType ?: ""),
+//                "recommendation" to (con?.recommendation ?: ""),
+//                "risk" to (con?.risk ?: ""),
 //            ),
 //            "deviceVariant" to meta?.deviceVariant,
 //            "deviceId" to meta?.deviceId,
@@ -251,6 +324,8 @@
 //        else -> "UNKNOWN"
 //    }
 //}
+
+
 package com.heart_health_score.heart_health_score
 
 import android.app.Activity
@@ -487,12 +562,18 @@ object SpandanBridge {
                     sdkInstance,
                     testType,
                     patient,
+                    // Sunfox asked for this extra argument (suspected cause of the NPE in
+                    // SpandanUltraEcgTestActivity.onCreate). versionName of the running build,
+                    // e.g. "1.0.0" for prod and "1.0.0-dev" for the dev flavor.
+                    applicationVersion = "1.0.0",
                     pdfReportGenerationCallback = object : PDFReportGenerationCallback {
                         override fun onReportGenerationSuccess(reportGenerationResult: ReportGenerationResult) {
+                            android.util.Log.d("SpandanBridge", "onReportGenerationSuccess")
                             emitReport(reportEvent(reportGenerationResult))
                         }
 
                         override fun onReportGenerationFailed(errorMsg: String) {
+                            android.util.Log.e("SpandanBridge", "onReportGenerationFailed: $errorMsg")
                             emitReport(mapOf("type" to "reportFailed", "message" to errorMsg))
                         }
                     }

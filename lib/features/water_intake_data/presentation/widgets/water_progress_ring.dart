@@ -11,7 +11,7 @@ class WaterProgressRing extends StatelessWidget {
     super.key,
     required this.currentLiters,
     required this.fraction,
-    this.size = 180,
+    this.size = 140,
   });
 
   final double currentLiters;
@@ -33,8 +33,8 @@ class WaterProgressRing extends StatelessWidget {
               value: fraction,
               strokeWidth: 10,
               strokeCap: StrokeCap.round,
-              backgroundColor: AppColors.accentColor.withOpacity(0.15),
-              valueColor: const AlwaysStoppedAnimation(AppColors.accentColor),
+              backgroundColor: AppColors.waterColor.withOpacity(0.15),
+              valueColor: const AlwaysStoppedAnimation(AppColors.waterColor),
             ),
           ),
           Column(

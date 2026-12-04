@@ -30,7 +30,7 @@ class ApiAssessmentRepository implements AssessmentRepository {
       final fieldsData = prefillData['fields'] as Map<String, dynamic>? ?? {};
 
       // Reconstruct visit profile
-      final visit = VisitProfile(
+      var visit = VisitProfile(
         patientId: data['patient_id'] as String?,
         visitId: visitData['from_visit_id'] as String?,
         age: visitData['age'] as int?,
@@ -38,6 +38,10 @@ class ApiAssessmentRepository implements AssessmentRepository {
         regionProfile: visitData['region_profile'] as String? ?? '',
         clinicalSetting: visitData['clinical_setting'] as String? ?? 'Self-reported (patient)',
       );
+
+      if (visit.age == null || visit.biologicalSex == null) {
+        visit = await _fillVisitFromProfile(visit);
+      }
 
       // Lipids
       final lipidProfile = LipidProfile(
@@ -250,6 +254,39 @@ class ApiAssessmentRepository implements AssessmentRepository {
       available: true,
     );
   }
+
+  /// Fills missing age / biological sex from GET /me/profile.
+  /// Failure here is non-fatal: the visit is returned unchanged and
+  /// AssessmentController.submit() surfaces the "complete onboarding" error.
+  Future<VisitProfile> _fillVisitFromProfile(VisitProfile visit) async {
+    try {
+      final response = await _dio.get('/me/profile');
+      final body = response.data as Map<String, dynamic>;
+      final profile = body['profile'] as Map<String, dynamic>? ?? {};
+
+      int? age = (profile['age'] as num?)?.toInt();
+      if (age == null) {
+        final dob = DateTime.tryParse(profile['date_of_birth'] as String? ?? '');
+        if (dob != null) {
+          final now = DateTime.now();
+          age = now.year - dob.year -
+              ((now.month < dob.month || (now.month == dob.month && now.day < dob.day)) ? 1 : 0);
+        }
+      }
+
+      return VisitProfile(
+        patientId: visit.patientId ?? body['patient_id'] as String?,
+        visitId: visit.visitId,
+        age: visit.age ?? age,
+        biologicalSex: visit.biologicalSex ?? profile['biological_sex'] as String?,
+        regionProfile: visit.regionProfile,
+        clinicalSetting: visit.clinicalSetting,
+      );
+    } on DioException {
+      return visit;
+    }
+  }
+
   /// Format DioException into a user-friendly error message.
   String _handleDioError(DioException e, String context) {
     if (e.response != null) {

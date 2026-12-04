@@ -110,22 +110,22 @@ class AssessmentScreen extends ConsumerWidget {
                             ),
                           ),
                           // Refresh button — manual reload prefill
-                          TextButton.icon(
-                            onPressed: () => context.push(AppRoutes.reportsHistory),
-                            icon: const Icon(
-                              Icons.history_rounded,
-                              size: 18,
-                              color: AppColors.accentColor,
-                            ),
-                            label: const Text('Reports History'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.accentColor,
-                              padding: const EdgeInsets.symmetric(horizontal: 6),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                            ),
-                          ),
+                          // TextButton.icon(
+                          //   onPressed: () => context.push(AppRoutes.reportsHistory),
+                          //   icon: const Icon(
+                          //     Icons.history_rounded,
+                          //     size: 18,
+                          //     color: AppColors.accentColor,
+                          //   ),
+                          //   label: const Text('Reports History'),
+                          //   style: TextButton.styleFrom(
+                          //     foregroundColor: AppColors.accentColor,
+                          //     padding: const EdgeInsets.symmetric(horizontal: 6),
+                          //     minimumSize: Size.zero,
+                          //     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          //     textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                          //   ),
+                          // ),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -162,8 +162,8 @@ class AssessmentScreen extends ConsumerWidget {
                       //     ),
                       //   ),
                       // const SizedBox(height: 20),
-                      ReportUploadBox(reports: draft.reports),
-                      const SizedBox(height: 20),
+                      // ReportUploadBox(reports: draft.reports),
+                       const SizedBox(height: 20),
             
                       // Tab bar for navigation
                       AssessmentTabBar(

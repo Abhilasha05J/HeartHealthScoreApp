@@ -48,7 +48,7 @@ class _QuickAddButton extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.water_drop_outlined, color: AppColors.accentColor, size: 20),
+            const Icon(Icons.water_drop_rounded, color: AppColors.accentColor, size: 20),
             const SizedBox(height: 4),
             Text(
               label,

@@ -16,7 +16,7 @@ abstract class AppColors {
   static const Color fieldGradientEnd = Color(0xFFF4F7F8);
 
   static const Color accentColor = Color(0xFF5C85D9);
-
+  static const Color waterColor = Color(0xFF2563EB);
   static const Color errorColor = Color(0xFFAF3D3F);
   static const Color errorTextTranslucent = Color(0x80AF3D3F); // #AF3D3F @ 50%
 
@@ -131,10 +131,31 @@ abstract class AppColors {
   static const Color planOuterCardBg = Color(0xFFFCFCFC); // notched wrapper card
   static const Color planRecommendedBadgeBg = Color(0xFFFFD0A7);
   static const Color planRecommendedBadgeText = Color(0xFF00390A);
-  static const Color planButtonBg = Color(0x5EBBBBBB); // #BBBBBB @ 37%
   static const Color planButtonText = black;
   static const Color planButtonShadow = Color(0x40000000); // #000000 @ 25%
   static const Color planOuterCardBorder = Color(0xFFE7E7E7);
+  // ---------------------------------------------------------------------
+  // Plans screen new
+  // ---------------------------------------------------------------------
+  // Tier accents drive the corner badge,and card border.
+  static const Color planBasicAccent = Color(0xFF711BD3);
+  static const Color planModerateAccent = Color(0xFFF59E0B);
+  static const Color planAdvanceAccent = Color(0xFFD9007C);
+
+  static const Color planPopularChipBg = Color(0xFFFEF3C7);
+  static const Color planPopularChipText = Color(0xFF92400E);
+  static const Color planExecutiveChipBg = Color(0xFFDBEAFE);
+  static const Color planExecutiveChipText = Color(0xFF1E40AF); // derived, see below
+
+  static const Color planSubtleText = Color(0xFF64748B);   // subtitle, tier description, feature card body
+  static const Color planCardText = Color(0xFF334155);     // provider, bullets, paragraph
+  static const Color planSectionLabel = Color(0xFF94A3B8); // "EVERY PLAN INCLUDES"
+  static const Color planTabInactive = Color(0xFF94A3B8);  // derived, see below
+
+  static const Color planButtonBg = Color(0xE5E2E8F0);
+  static const Color planFeatureCardBorder = Color(0xCCE2E8F0);
+  static const Color planCardFill = Color(0xFFF6F6F6);
+  static const Color planTabDivider = Color(0xFFE2E8F0);
 
   // parameters/assesments
   static const Color assessmentGreen = Color(0xFF13791F);
@@ -165,6 +186,40 @@ abstract class AppColors {
   static const Color scoreRingYellow = Color(0xFFFDE047);
   static const Color scoreRingGreenLight = Color(0xFF34D399);
   static const Color scoreRingGreenDark = Color(0xFF10B981);
+
+  // Workout screen surfaces / text
+  static const Color workoutAppBarBg = Color(0xFFF8F8F8);
+  static const Color workoutChipBg = Color(0xFFF2F2F2); // date pill
+  static const Color workoutText = Color(0xFF191C1D);
+  static const Color workoutTextSecondary = Color(0xFF3D4A3A);
+
+  // Ring gradients (light = bottom-left, dark = top-right)
+  static const Color ringGreenLight = Color(0xFF4ADE80);
+  static const Color ringGreenDark = Color(0xFF10B981);
+  static const Color ringBlueLight = Color(0xFF60A5FA);
+  static const Color ringBlueDark = Color(0xFF3B82F6);
+  static const Color ringPurpleLight = Color(0xFFC084FC);
+  static const Color ringPurpleDark = Color(0xFF9333EA);
+
+  // Stat-card labels
+  static const Color statGreen = Color(0xFF059669);
+  static const Color statBlue = Color(0xFF2563EB);
+  static const Color statPurple = Color(0xFF9333EA);
+
+  // Action pills
+  static const Color pillGreenBg = Color(0xFFD1FAE5);
+  static const Color pillGreenBorder = Color(0xFFA7F3D0);
+  static const Color pillGreenText = Color(0xFF065F46);
+  static const Color pillTealBg = Color(0xFFCCFBF1);
+  static const Color pillTealBorder = Color(0xFF99F6E4); // ASSUMPTION: not sampled
+  static const Color pillTealText = Color(0xFF115E59);
+
+  // Summary card left accent bar
+  static const LinearGradient summaryAccentGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFF34D399), Color(0xFF60A5FA)],
+  );
   // Gradients (ready-to-use)
   // ---------------------------------------------------------------------
   static const LinearGradient splashRadialFallbackGradient = LinearGradient(

@@ -74,13 +74,13 @@ class _WaterIntakeScreenState extends ConsumerState<WaterIntakeScreen> {
                       children: [
                         Expanded(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Text(
                                 'Goal: ${data.goalLiters.toStringAsFixed(1)}L',
                                 style: AppTextStyles.cardTitle.copyWith(fontSize: 16),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 38),
                               WaterProgressRing(
                                 currentLiters: data.currentLiters,
                                 fraction: data.progressFraction,
@@ -90,10 +90,9 @@ class _WaterIntakeScreenState extends ConsumerState<WaterIntakeScreen> {
                         ),
                         Expanded(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Text('Quick Add', style: AppTextStyles.cardTitle.copyWith(fontSize: 16)),
-                              const SizedBox(height: 12),
                               QuickAddGrid(
                                 onQuickAdd: (ml) => ref
                                     .read(waterIntakeControllerProvider.notifier)
@@ -125,17 +124,43 @@ class _WaterIntakeScreenState extends ConsumerState<WaterIntakeScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
+                    // SizedBox(
+                    //   height: 52,
+                    //   child: ElevatedButton.icon(
+                    //     onPressed: _logManualEntry,
+                    //     style: ElevatedButton.styleFrom(
+                    //       backgroundColor: Color(0xFFEDF3FE),
+                    //       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    //       elevation: 0,
+                    //     ),
+                    //     icon: const Icon(Icons.add, color: AppColors.waterColor),
+                    //     label: Text('Log Water', style: AppTextStyles.buttonLabel),
+                    //   ),
+                    // ),
                     SizedBox(
                       height: 52,
                       child: ElevatedButton.icon(
                         onPressed: _logManualEntry,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.accentColor,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          elevation: 0,
+                          backgroundColor: const Color(0xFFEDF3FE),
+                          foregroundColor: AppColors.waterColor,
+                          elevation: 4,
+                          shadowColor: AppColors.waterColor.withOpacity(0.25),
+                          side: BorderSide(
+                            color: AppColors.waterColor,
+                            width: 0.5,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
-                        icon: const Icon(Icons.add, color: AppColors.white),
-                        label: Text('Log Water', style: AppTextStyles.buttonLabel),
+                        icon: const Icon(Icons.add),
+                        label: Text(
+                          'Log Water',
+                          style: AppTextStyles.buttonLabel.copyWith(
+                            color: AppColors.waterColor,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 28),

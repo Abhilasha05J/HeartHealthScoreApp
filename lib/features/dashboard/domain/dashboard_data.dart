@@ -298,5 +298,8 @@ class DashboardData extends Equatable {
     domainSummary,
     weeklyAchievements,
     rewardsProgress,
+    scoreHistory,
+    positiveProgress,
+    attentionRequired,
   ];
 }

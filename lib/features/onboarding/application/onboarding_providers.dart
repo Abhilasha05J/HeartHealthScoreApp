@@ -5,16 +5,13 @@ import 'package:heart_health_score/features/auth/application/auth_providers.dart
 import 'package:heart_health_score/features/onboarding/data/api_onboarding_repository.dart';
 import 'package:heart_health_score/features/onboarding/domain/onboarding_data.dart';
 import 'package:heart_health_score/features/onboarding/domain/onboarding_repository.dart';
-
+import 'package:heart_health_score/features/profile/application/profile_providers.dart';
 /// Repository provider — the ONLY line to change to develop offline
 /// (swap for `MockOnboardingRepository()` from
 /// `features/onboarding/data/mock_onboarding_repository.dart`).
-final onboardingRepositoryProvider = Provider<OnboardingRepository>((ref) {
-  return ApiOnboardingRepository(
-    ref.watch(dioProvider),
-    userEmail: () => ref.read(currentUserProvider)?.email,
-  );
-});
+final onboardingRepositoryProvider = Provider<OnboardingRepository>((ref) { return
+  ApiOnboardingRepository( ref.watch(dioProvider), ref.watch(profileRepositoryProvider),
+    userEmail: () => ref.read(currentUserProvider)?.email, ); });
 
 /// Tracks whether the final "Complete Setup" submission is in flight,
 /// kept separate from [OnboardingData] since it's transient UI state,
@@ -40,7 +37,7 @@ class OnboardingController extends StateNotifier<OnboardingData> {
     String? fullName,
     String? phone,
     BiologicalSex? sex,
-    int? age,
+    DateTime? dateOfBirth,
     double? weightKg,
     double? heightCm,
   }) {
@@ -48,7 +45,7 @@ class OnboardingController extends StateNotifier<OnboardingData> {
       fullName: fullName,
       phone: phone,
       sex: sex,
-      age: age,
+      dateOfBirth: dateOfBirth,
       weightKg: weightKg,
       heightCm: heightCm,
     );
@@ -88,13 +85,12 @@ class OnboardingController extends StateNotifier<OnboardingData> {
       // line, completing setup would still send you back through
       // Profile Setup every time you reopen the app — the exact bug
       // this fixes.
-      await _ref.read(onboardingStatusStoreProvider).markComplete();
-      final currentUser = _ref.read(currentUserProvider);
-      if (currentUser != null) {
-        _ref.read(currentUserProvider.notifier).state =
-            currentUser.copyWith(onboardingComplete: true);
-      }
-
+      await _ref.read(onboardingStatusStoreProvider).markComplete(); // o#ine fallback only
+      _ref.invalidate(profileProvider); final currentUser = _ref.read(currentUserProvider); if
+      (currentUser != null) { final name = state.fullName?.trim();
+      _ref.read(currentUserProvider.notifier).state = currentUser.copyWith(
+        onboardingComplete: true, name: (name != null && name.isNotEmpty) ? name :
+      currentUser.name, ); }
       return true;
     } catch (e) {
       // Previously uncaught — with the mock this path never ran (it never

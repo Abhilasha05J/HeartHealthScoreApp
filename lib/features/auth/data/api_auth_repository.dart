@@ -5,22 +5,19 @@ import 'package:heart_health_score/core/network/token_storage.dart';
 import 'package:heart_health_score/features/auth/domain/app_user.dart';
 import 'package:heart_health_score/features/auth/domain/auth_exception.dart';
 import 'package:heart_health_score/features/auth/domain/auth_repository.dart';
-import 'package:flutter/foundation.dart';
 
 /// Real backend implementation, talking to `/api/v1/auth/*`.
 ///
-/// Confirmed against the live Swagger + real request/response pairs run
-/// against the dev server (not guessed from the schema placeholders):
 ///   POST /auth/login    {email, password} -> {access_token, refresh_token,
 ///                        token_type, expires_in, user: {...}}
 ///   POST /auth/register {name, email, password} -> same shape as login
-///                        (name assumed from the field appearing verbatim
-///                        in the register response — the raw request
-///                        schema itself wasn't pasted, only the response)
 ///   GET  /auth/me        -> {user: {...}}
-///   POST /auth/logout    -> revokes one session; the docs say it
-///                        "succeeds even for an unknown token", so this
-///                        is safe to call defensively
+///   POST /auth/logout    {refresh_token} -> revokes one session; succeeds
+///                        even for an unknown token, so it is safe to call
+///                        defensively
+///
+/// "Has this user finished onboarding?" is NOT answered by /auth/me. It is
+/// answered by `GET /me/profile`: `"profile": null` means not onboarded.
 ///
 /// Token refresh on 401 is handled centrally by the Dio interceptor in
 /// `core/network/api_client.dart`, not here — this repository only
@@ -68,23 +65,33 @@ class ApiAuthRepository implements AuthRepository {
     final refreshToken = await _tokenStorage.readRefreshToken();
     try {
       if (refreshToken != null) {
-        // ASSUMPTION: body shape {"refresh_token": "..."}, matching the
-        // pattern of /auth/refresh. Not independently confirmed. Wrapped
-        // in try/catch below regardless, so a wrong shape here degrades
-        // to "server-side session lingers until it expires" rather than
-        // blocking local logout.
         await _dio.post('/auth/logout', data: {'refresh_token': refreshToken});
       }
     } catch (_) {
       // Best-effort per the interface contract — always clear locally.
     } finally {
       await _tokenStorage.clear();
-      // Clearing this on logout matters: without it, a second person
-      // signing in on the same device would inherit the previous
-      // account's "onboarding complete" flag (see the class doc on
-      // OnboardingStatusStore for the full limitation).
+      // Without this, a second person signing in on the same device would
+      // inherit the previous account's "onboarding complete" fallback flag.
       await _onboardingStatusStore.clear();
     }
+  }
+
+  /// `DELETE /auth/me` with the current password. Removes the login and every
+  /// session; health records are KEPT by the backend (per the API docs).
+  /// 403 = wrong password.
+  @override
+  Future<void> deleteAccount({required String password}) async {
+    try {
+      await _dio.delete('/auth/me', data: {'password': password});
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 403) {
+        throw const AuthException('Incorrect password.');
+      }
+      throw _mapError(e, fallback: 'Could not delete your account. Please try again.');
+    }
+    await _tokenStorage.clear();
+    await _onboardingStatusStore.clear();
   }
 
   @override
@@ -98,13 +105,9 @@ class ApiAuthRepository implements AuthRepository {
         await _tokenStorage.clear();
         return null;
       }
-      // Bridges the gap until the backend exposes real onboarding
-      // status — see OnboardingStatusStore's doc comment.
-      // final onboardingComplete = await _onboardingStatusStore.isComplete();
-      //return user.copyWith(onboardingComplete: onboardingComplete);
-      final onboardingComplete = await _resolveOnboarding(preferLocal: true);
+      final onboardingComplete = await _resolveOnboarding();
       return user.copyWith(onboardingComplete: onboardingComplete);
-     } catch (_) {
+    } catch (_) {
       // Covers: refresh token also expired/revoked (interceptor already
       // cleared storage in that case), or /auth/me itself failing for
       // some other reason. Either way, no valid session to restore.
@@ -113,67 +116,25 @@ class ApiAuthRepository implements AuthRepository {
     }
   }
 
-  // Future<AppUser> _handleSession(Map<String, dynamic> data) async {
-  //   final user = AppUser.fromJson(data['user'] as Map<String, dynamic>);
-  //
-  //   // This client is patient-only. Roles table (Swagger) shows
-  //   // admin/clinician/staff exist and can authenticate, but they belong
-  //   // on the web dashboard, not this app — reject before persisting any
-  //   // token for them.
-  //   // ASSUMPTION (flagged for confirmation): this app should refuse
-  //   // non-patient logins outright rather than showing a degraded UI.
-  //   if (user.role != UserRole.patient) {
-  //     throw const AuthException(
-  //       'This app is for patient accounts. Please use the clinical web dashboard to sign in.',
-  //     );
-  //   }
-  //
-  //   await _tokenStorage.saveSession(
-  //     accessToken: data['access_token'] as String,
-  //     refreshToken: data['refresh_token'] as String,
-  //     expiresIn: data['expires_in'] as int,
-  //   );
-  //   return user;
-  // }
-
-  /// Backend is the source of truth; local flag is only a fallback
-  /// (offline, or user tapped Skip in this session).
-  // Future<bool> _resolveOnboarding({bool preferLocal = false}) async {
-  //   if (preferLocal && await _onboardingStatusStore.isComplete()) return true;
-  //   try {
-  //     final res = await _dio.get('/me/dashboard');
-  //     final data = res.data;
-  //     final patient = data is Map<String, dynamic> ? data['patient'] : null;
-  //     final done = patient is Map<String, dynamic> && patient['age'] != null;
-  //     if (done) await _onboardingStatusStore.markComplete();
-  //     return done;
-  //   } on DioException catch (e) {
-  //     if (e.response?.statusCode == 404) return false; // no encounters yet
-  //     return _onboardingStatusStore.isComplete(); // network/other: fall back
-  //   }
-  // }
-  Future<bool> _resolveOnboarding({bool preferLocal = false}) async {
-    final local = await _onboardingStatusStore.isComplete();
-    debugPrint('[ONBOARD] start preferLocal=$preferLocal localFlag=$local');
-    if (preferLocal && local) return true;
+  /// The server is the source of truth: onboarded == `GET /me/profile`
+  /// returns a non-null `profile`. The local flag is only a fallback when
+  /// the server can't be reached.
+  Future<bool> _resolveOnboarding() async {
     try {
-      final res = await _dio.get('/me/dashboard');
-      debugPrint('[ONBOARD] status=${res.statusCode} body=${res.data}');
+      final res = await _dio.get('/me/profile');
       final data = res.data;
-      final patient = data is Map<String, dynamic> ? data['patient'] : null;
-      final done = patient is Map<String, dynamic> && patient['age'] != null;
-      debugPrint('[ONBOARD] done=$done');
-      if (done) await _onboardingStatusStore.markComplete();
+      final done = data is Map<String, dynamic> && data['profile'] != null;
+      if (done) {
+        await _onboardingStatusStore.markComplete();
+      } else {
+        await _onboardingStatusStore.clear();
+      }
       return done;
-    } on DioException catch (e) {
-      debugPrint('[ONBOARD] DioException status=${e.response?.statusCode} type=${e.type} body=${e.response?.data}');
-      if (e.response?.statusCode == 404) return false;
+    } on DioException {
       return _onboardingStatusStore.isComplete();
-    } catch (e) {
-      debugPrint('[ONBOARD] other error: $e');
-      rethrow;
     }
   }
+
   Future<AppUser> _handleSession(Map<String, dynamic> data, {bool checkOnboarding = true}) async {
     final user = AppUser.fromJson(data['user'] as Map<String, dynamic>);
 

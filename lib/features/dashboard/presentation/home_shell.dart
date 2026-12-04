@@ -1,46 +1,89 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:heart_health_score/core/theme/app_colors.dart';
 import 'package:heart_health_score/core/theme/app_text_styles.dart';
 import 'widgets/expandable_log_fab.dart';
 
-/// Persistent shell: bottom nav bar + expandable "+" FAB stay visible
-/// across every screen nested under this shell (Home dashboard, Water
-/// Intake, Reminder, Plans, Setting), via go_router's
-/// StatefulShellRoute.indexedStack (wired up in app_router.dart).
-///
-/// Each branch keeps its own independent navigation stack — [navigationShell]
-/// is what makes that possible: [navigationShell.currentIndex] tracks
-/// which branch is active, and [navigationShell.goBranch] switches
-/// between them (preserving each branch's stack/scroll position instead
-/// of rebuilding it, similar to what the old IndexedStack-based version
-/// did manually with a Riverpod provider — that provider is gone now
-/// since go_router owns this state directly).
-class HomeShell extends StatelessWidget {
+class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  /// Tabs visited before the current one (most recent last).
+  final List<int> _history = [];
+  late int _lastIndex = widget.navigationShell.currentIndex;
+  bool _goingBack = false;
+
+  /// Called from build, so it sees every tab change no matter how it
+  /// happened (bottom nav, context.go(AppRoutes.profile), etc.).
+  void _trackIndex(int index) {
+    if (index == _lastIndex) return;
+    if (_goingBack) {
+      _goingBack = false; // caused by a back press, don't record it
+    } else {
+      // Keep one entry per tab: the most recent visit.
+      _history.remove(index);
+      _history.remove(_lastIndex);
+      _history.add(_lastIndex);
+    }
+    _lastIndex = index;
+  }
+
+  Future<bool> _onBack() async {
+    debugPrint('back pressed, history=$_history, index=${widget.navigationShell.currentIndex}');
+
+    // Let a pushed screen inside a tab (e.g. Water Intake) pop first.
+    if (GoRouter.of(context).canPop()) return false;
+
+    final current = widget.navigationShell.currentIndex;
+    _history.removeWhere((i) => i == current); // never "go back" to where we are
+
+    if (_history.isNotEmpty) {
+      _goingBack = true;
+      widget.navigationShell.goBranch(_history.removeLast());
+      return true;
+    }
+    if (current != 0) {
+      _goingBack = true;
+      widget.navigationShell.goBranch(0);
+      return true;
+    }
+    SystemNavigator.pop(); // on Home with nothing left: close the app
+    return true;
+  }
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: navigationShell,
-      floatingActionButton: const ExpandableLogFab(),
-      bottomNavigationBar: _BottomNavBar(
-        currentIndex: navigationShell.currentIndex,
-        onTap: (index) => navigationShell.goBranch(
-          index,
-          // Tapping the already-active tab pops back to that branch's
-          // initial route instead of doing nothing — standard bottom-nav
-          // behavior (e.g. tapping "Home" while deep in Water Intake
-          // takes you back to the dashboard).
-          initialLocation: index == navigationShell.currentIndex,
+    final navigationShell = widget.navigationShell;
+    _trackIndex(navigationShell.currentIndex);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SystemNavigator.setFrameworkHandlesBack(true);
+    });
+
+    return BackButtonListener(
+      onBackButtonPressed: _onBack,
+      child: Scaffold(
+        body: navigationShell,
+        floatingActionButton: const ExpandableLogFab(),
+        bottomNavigationBar: _BottomNavBar(
+          currentIndex: navigationShell.currentIndex,
+          onTap: (index) => navigationShell.goBranch(
+            index,
+            initialLocation: index == navigationShell.currentIndex,
+          ),
         ),
       ),
     );
   }
 }
+
 
 class _BottomNavBar extends StatelessWidget {
   const _BottomNavBar({required this.currentIndex, required this.onTap});

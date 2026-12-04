@@ -1,10 +1,10 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:heart_health_score/core/theme/app_colors.dart';
 import 'package:heart_health_score/core/theme/app_text_styles.dart';
 import 'package:heart_health_score/features/ecg/domain/ecg_entities.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:open_filex/open_filex.dart';
 
 void showEcgReportSheet(BuildContext context, EcgReport report) {
   showModalBottomSheet<void>(
@@ -29,11 +29,25 @@ class _EcgReportSheet extends StatelessWidget {
 
     final uri = Uri.tryParse(pdfUrl);
     if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
-      // Remote URL (used by MockEcgRepository or uploaded backend reports)
-       await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the ECG PDF report.')),
+        );
+      }
     } else if (File(pdfUrl).existsSync()) {
-      // Local file path returned by physical Spandan Android SDK
-       await OpenFilex.open(pdfUrl);
+      final launched = await launchUrl(
+        Uri.file(pdfUrl),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No PDF viewer found on this device.')),
+        );
+      }
     } else if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('ECG PDF file could not be found.')),
@@ -93,7 +107,7 @@ class _EcgReportSheet extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text('Report ID: ${report.reportId}', style: AppTextStyles.hint),
+          Text('Report ID: ${report.reportId ?? '-'}', style: AppTextStyles.hint),
           const SizedBox(height: 20),
 
           // Conclusions Section
@@ -182,7 +196,10 @@ class _SectionBox extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: AppTextStyles.hint.copyWith(fontWeight: FontWeight.w600)),
+          Text(
+            title,
+            style: AppTextStyles.hint.copyWith(fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 4),
           Text(
             body,
@@ -225,7 +242,11 @@ class _MetricChip extends StatelessWidget {
 }
 
 class LatestEcgCard extends StatelessWidget {
-  const LatestEcgCard({required this.report, required this.onTap});
+  const LatestEcgCard({
+    super.key,
+    required this.report,
+    required this.onTap,
+  });
 
   final EcgReport report;
   final VoidCallback onTap;
@@ -240,11 +261,17 @@ class LatestEcgCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.accentColor.withValues(alpha: 0.3)),
+          border: Border.all(
+            color: AppColors.accentColor.withValues(alpha: 0.3),
+          ),
         ),
         child: Row(
           children: [
-            Icon(Icons.monitor_heart_outlined, color: AppColors.accentColor, size: 28),
+            Icon(
+              Icons.monitor_heart_outlined,
+              color: AppColors.accentColor,
+              size: 28,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

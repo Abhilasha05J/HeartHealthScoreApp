@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heart_health_score/core/theme/app_text_styles.dart';
 
 import 'package:heart_health_score/core/theme/app_colors.dart';
+import 'package:heart_health_score/core/theme/app_text_styles.dart';
 import 'widgets/workout_dashboard_body.dart';
 
 class WorkoutDetailScreen extends StatelessWidget {
@@ -10,21 +10,13 @@ class WorkoutDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            const _TopBar(title: 'Workout'),
-            Expanded(
-              child: Container(
-                decoration: const BoxDecoration(gradient: AppColors.workoutScreenBackground),
-                child: const WorkoutDashboardBody(),
-              ),
-            ),
-          ],
-        )
-
+    return const Scaffold(
+      backgroundColor: AppColors.scaffoldBackground,
+      body: Column(
+        children: [
+          _TopBar(title: 'Workout'),
+          Expanded(child: WorkoutDashboardBody()),
+        ],
       ),
     );
   }
@@ -40,9 +32,9 @@ class _TopBar extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: Material(
-        color: AppColors.darkSurface.withOpacity(0.11),
+        color: AppColors.workoutAppBarBg,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 11),
+          padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             children: [
               IconButton(
@@ -56,8 +48,7 @@ class _TopBar extends StatelessWidget {
                   style: AppTextStyles.cardTitle.copyWith(color: AppColors.black, fontSize: 18),
                 ),
               ),
-              // Balances the back button's width so the title stays
-              // visually centered instead of skewing right.
+              // Balances the back button's width so the title stays centered.
               const SizedBox(width: 48),
             ],
           ),
