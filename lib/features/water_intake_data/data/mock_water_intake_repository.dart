@@ -1,34 +1,28 @@
 import 'package:heart_health_score/features/water_intake_data/domain/water_intake_data.dart';
 import 'package:heart_health_score/features/water_intake_data/domain/water_intake_repository.dart';
 
-/// TEMPORARY mock — in-memory only, seeded with the exact sample values
-/// from the mockup (goal 4.0L, current 2.5L, 3 log entries, reminder
-/// enabled at 9:00 PM / every 2 hours / Mon-Fri).
-///
-/// TODO(backend-integration): replace with an implementation backed by
-/// local persistence (today's logs reset daily) and/or a real API, e.g.:
-///
-///   class ApiWaterIntakeRepository implements WaterIntakeRepository {
-///     ApiWaterIntakeRepository(this._dio);
-///     final Dio _dio;
-///     ...
-///   }
+/// UI-only mock, in memory. No longer the default: see
+/// `waterIntakeRepositoryProvider`, which now returns
+/// `ApiWaterIntakeRepository`. Kept for UI work without a backend.
 class MockWaterIntakeRepository implements WaterIntakeRepository {
   WaterIntakeData _state = WaterIntakeData(
     goalLiters: 4.0,
     currentLiters: 2.5,
     todaysLogs: [
       WaterLogEntry(
+        clientId: 'mock-3',
         amountMl: 500,
         sourceLabel: 'Quick Add',
         loggedAt: DateTime(2026, 1, 1, 14, 30),
       ),
       WaterLogEntry(
+        clientId: 'mock-2',
         amountMl: 1000,
         sourceLabel: 'Manual',
         loggedAt: DateTime(2026, 1, 1, 10, 15),
       ),
       WaterLogEntry(
+        clientId: 'mock-1',
         amountMl: 1000,
         sourceLabel: 'Quick Add',
         loggedAt: DateTime(2026, 1, 1, 7, 0),
@@ -57,12 +51,39 @@ class MockWaterIntakeRepository implements WaterIntakeRepository {
   }
 
   @override
-  Future<WaterIntakeData> logWater({required int amountMl, required String sourceLabel}) async {
+  Future<WaterIntakeData> logWater({
+    required String clientId,
+    required int amountMl,
+    required String sourceLabel,
+    required DateTime loggedAt,
+  }) async {
     await Future.delayed(const Duration(milliseconds: 300));
-    final entry = WaterLogEntry(amountMl: amountMl, sourceLabel: sourceLabel, loggedAt: DateTime.now());
+    // Same client_id twice = saved once, like the real API.
+    if (_state.todaysLogs.any((e) => e.clientId == clientId)) return _state;
+    final entry = WaterLogEntry(
+      clientId: clientId,
+      amountMl: amountMl,
+      sourceLabel: sourceLabel,
+      loggedAt: loggedAt,
+    );
     _state = _state.copyWith(
       currentLiters: _state.currentLiters + (amountMl / 1000),
       todaysLogs: [entry, ..._state.todaysLogs],
+    );
+    return _state;
+  }
+
+  @override
+  Future<WaterIntakeData> deleteLog(String clientId) async {
+    await Future.delayed(const Duration(milliseconds: 300));
+    final removed = _state.todaysLogs.where((e) => e.clientId == clientId);
+    if (removed.isEmpty) return _state;
+    _state = _state.copyWith(
+      currentLiters: _state.currentLiters - removed.first.amountMl / 1000,
+      todaysLogs: [
+        for (final e in _state.todaysLogs)
+          if (e.clientId != clientId) e,
+      ],
     );
     return _state;
   }

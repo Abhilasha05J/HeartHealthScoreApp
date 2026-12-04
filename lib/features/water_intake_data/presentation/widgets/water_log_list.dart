@@ -5,10 +5,14 @@ import 'package:heart_health_score/features/water_intake_data/domain/water_intak
 
 /// "Today's Logs" list — each entry a light-blue rounded tile with a
 /// droplet icon, the amount + source, and the time on the right.
+///
+/// Pass [onDelete] to show a delete icon on every entry that has a
+/// `clientId` (the backend can only delete by client_id).
 class WaterLogList extends StatelessWidget {
-  const WaterLogList({super.key, required this.entries});
+  const WaterLogList({super.key, required this.entries, this.onDelete});
 
   final List<WaterLogEntry> entries;
+  final ValueChanged<WaterLogEntry>? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +26,12 @@ class WaterLogList extends StatelessWidget {
     return Column(
       children: [
         for (final entry in entries) ...[
-          _LogTile(entry: entry),
+          _LogTile(
+            entry: entry,
+            onDelete: (onDelete != null && entry.clientId != null)
+                ? () => onDelete!(entry)
+                : null,
+          ),
           const SizedBox(height: 10),
         ],
       ],
@@ -31,9 +40,10 @@ class WaterLogList extends StatelessWidget {
 }
 
 class _LogTile extends StatelessWidget {
-  const _LogTile({required this.entry});
+  const _LogTile({required this.entry, this.onDelete});
 
   final WaterLogEntry entry;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +78,17 @@ class _LogTile extends StatelessWidget {
             ),
           ),
           Text(entry.timeLabel, style: AppTextStyles.chipLabel),
+          if (onDelete != null)
+            IconButton(
+              onPressed: onDelete,
+              tooltip: 'Remove entry',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 20,
+                color: AppColors.errorColor.withOpacity(0.85),
+              ),
+            ),
         ],
       ),
     );

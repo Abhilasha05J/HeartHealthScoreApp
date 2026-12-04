@@ -3,11 +3,13 @@ import 'package:equatable/equatable.dart';
 /// One entry in "Today's Logs".
 class WaterLogEntry extends Equatable {
   const WaterLogEntry({
+    this.clientId,
     required this.amountMl,
     required this.sourceLabel, // "Quick Add" or "Manual"
     required this.loggedAt,
   });
 
+  final String? clientId;
   final int amountMl;
   final String sourceLabel;
   final DateTime loggedAt;
@@ -30,7 +32,7 @@ class WaterLogEntry extends Equatable {
   }
 
   @override
-  List<Object?> get props => [amountMl, sourceLabel, loggedAt];
+  List<Object?> get props => [clientId, amountMl, sourceLabel, loggedAt];
 }
 
 /// "Remind me every [N hours]" AND "Specific Days of Week" as selected
@@ -105,12 +107,16 @@ class WaterIntakeData extends Equatable {
     required this.reminderSettings,
   });
 
-  final double goalLiters;
+  final double? goalLiters;
   final double currentLiters;
   final List<WaterLogEntry> todaysLogs;
   final ReminderSettings reminderSettings;
 
-  double get progressFraction => (currentLiters / goalLiters).clamp(0.0, 1.0);
+  double get progressFraction {
+    final goal = goalLiters;
+    if (goal == null || goal <= 0) return 0;
+    return (currentLiters / goal).clamp(0.0, 1.0);
+  }
 
   WaterIntakeData copyWith({
     double? goalLiters,

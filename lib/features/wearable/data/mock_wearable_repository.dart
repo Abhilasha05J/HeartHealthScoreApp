@@ -1,5 +1,6 @@
 import 'package:heart_health_score/features/wearable/domain/wearable_models.dart';
 import 'package:heart_health_score/features/wearable/domain/wearable_repository.dart';
+import 'package:heart_health_score/features/wearable/domain/wearable_reading.dart';
 
 /// Mock implementation, used until you've done real on-device testing against
 /// Health Connect / HealthKit (simulators/emulators don't reliably have real
@@ -21,6 +22,10 @@ class MockWearableRepository implements WearableRepository {
     await Future.delayed(const Duration(milliseconds: 200));
     return true;
   }
+
+  @override
+  Future<List<WearableReading>> collectReadings({required int days}) async =>
+      const [];
 
   @override
   Future<bool> requestPermissions() async {

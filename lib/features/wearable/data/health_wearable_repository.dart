@@ -1,10 +1,9 @@
 import 'dart:io' show Platform;
-
 import 'package:health/health.dart';
-
 import 'package:heart_health_score/features/wearable/domain/wearable_models.dart';
 import 'package:heart_health_score/features/wearable/domain/wearable_repository.dart';
-
+import 'package:heart_health_score/features/wearable/data/health_reading_collector.dart';
+import 'package:heart_health_score/features/wearable/domain/wearable_reading.dart';
 /// Real implementation backed by the `health` pub.dev package, which wraps
 /// Apple HealthKit (iOS) and Google Health Connect (Android) behind one API.
 ///
@@ -24,18 +23,43 @@ class HealthWearableRepository implements WearableRepository {
   /// AND the broader fallback types (HEART_RATE, SLEEP_SESSION), because in
   /// practice most fitness apps only write the broader ones — see the
   /// fallback logic in _fetchRestingHeartRate / _fetchSleepDuration below.
-  static const List<HealthDataType> _types = [
+  // static const List<HealthDataType> _types = [
+  //   HealthDataType.STEPS,
+  //   HealthDataType.RESTING_HEART_RATE,
+  //   HealthDataType.HEART_RATE,
+  //   HealthDataType.SLEEP_ASLEEP,
+  //   HealthDataType.SLEEP_SESSION,
+  //   HealthDataType.BLOOD_PRESSURE_SYSTOLIC,
+  //   HealthDataType.BLOOD_PRESSURE_DIASTOLIC,
+  // ];
+  //
+  // static final List<HealthDataAccess> _permissions =
+  // _types.map((_) => HealthDataAccess.READ).toList();
+  static final List<HealthDataType> _types = [
     HealthDataType.STEPS,
     HealthDataType.RESTING_HEART_RATE,
     HealthDataType.HEART_RATE,
     HealthDataType.SLEEP_ASLEEP,
     HealthDataType.SLEEP_SESSION,
+    HealthDataType.SLEEP_AWAKE,
+    HealthDataType.SLEEP_LIGHT,
+    HealthDataType.SLEEP_DEEP,
+    HealthDataType.SLEEP_REM,
     HealthDataType.BLOOD_PRESSURE_SYSTOLIC,
     HealthDataType.BLOOD_PRESSURE_DIASTOLIC,
+    HealthDataType.ACTIVE_ENERGY_BURNED,
+    HealthDataType.DISTANCE_DELTA,
+    if (Platform.isAndroid) HealthDataType.TOTAL_CALORIES_BURNED,
   ];
 
   static final List<HealthDataAccess> _permissions =
   _types.map((_) => HealthDataAccess.READ).toList();
+
+  late final HealthReadingCollector _collector = HealthReadingCollector(_health);
+
+  @override
+  Future<List<WearableReading>> collectReadings({required int days}) =>
+      _collector.collect(days: days);
 
   @override
   Future<bool> isPlatformStoreAvailable() async {
